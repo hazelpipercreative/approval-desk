@@ -292,6 +292,21 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:
   font-size:0.58rem;text-transform:uppercase;letter-spacing:0.2em;color:var(--type-3);
   display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;}
 
+/* live tool inspector ------------------------------------------- */
+.toolbox-count{display:flex;align-items:baseline;gap:0.5rem;margin-top:0.15rem;}
+.toolbox-count b{font-family:var(--display);font-size:1.65rem;line-height:1;font-weight:500;color:var(--pine);}
+.toolbox-count span{font-size:0.58rem;text-transform:uppercase;letter-spacing:0.18em;color:var(--type-3);}
+.toolbox-src{font-size:0.58rem;text-transform:uppercase;letter-spacing:0.16em;color:var(--type-3);margin-top:0.45rem;}
+ul.toolbox{list-style:none;margin:0.9rem 0 0;padding:0;display:flex;flex-direction:column;gap:0.3rem;}
+ul.toolbox li{display:flex;align-items:center;gap:0.5rem;font-size:0.6875rem;line-height:1.5;
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--type-2);text-transform:none;letter-spacing:0;}
+ul.toolbox li .tb-mark{flex:0 0 auto;width:0.42rem;height:0.42rem;border-radius:50%;background:var(--rule);}
+ul.toolbox li.tb-write .tb-mark{background:var(--pine);}
+ul.toolbox li.tb-new{color:var(--pine);font-weight:600;}
+ul.toolbox li.tb-new .tb-mark{background:var(--gold);box-shadow:0 0 0 3px rgba(176,138,90,0.22);}
+.toolbox-legend{font-size:0.58rem;text-transform:uppercase;letter-spacing:0.16em;color:var(--type-3);
+  margin-top:0.85rem;padding-top:0.7rem;border-top:1px solid var(--rule-soft);line-height:1.8;}
+
 @media(prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important;}}
 </style>
 
@@ -302,7 +317,8 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:
     <h1>Approval Desk</h1>
     <hr class="hairline">
     <p class="quote">The agent does the work, the human holds the pen</p>
-    <p class="lede">Twelve tools let an agent scope, quote, draft, revise and queue an engagement. Nothing publishes without a real click on this page, and a click made by code is refused.</p>
+    <p class="lede">Twelve tools let an agent scope, quote, draft, revise and queue an engagement, and a thirteenth appears only while a decision is pending. Nothing publishes without a real click on this page, and a click made by code is refused.</p>
+    <p class="lede lede-orient">An agent has already run on this page. On the left is the queue and the live tool surface. In the middle is whatever is open. On the right is the decision it cannot make for you.</p>
     <p class="pill pill-idle" id="mcp-status"><span class="dot"></span>Checking for WebMCP support</p>
     <p class="notice" id="sample-notice"></p>
   </div>
@@ -317,9 +333,17 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:
     </div>
     <ul class="queue" id="queue"></ul>
 
+    <div class="panel panel-toolbox">
+      <h3>Registered right now</h3>
+      <div class="toolbox-count"><b id="tb-count">0</b><span>tools on this page</span></div>
+      <p class="toolbox-src" id="tb-source">Reading the page's own list</p>
+      <ul class="toolbox" id="toolbox"></ul>
+      <p class="toolbox-legend">Filled dot changes state. Hollow dot only reads. Gold appears and disappears with the work.</p>
+    </div>
+
     <div class="panel">
-      <h3>No agent handy</h3>
-      <p>This runs a short script that calls the same tools an agent would call, in order, and then stops dead at the human gate.</p>
+      <h3>Run it again</h3>
+      <p>This calls the same tools an agent would call, in order, and then stops dead at the human gate.</p>
       <button class="btn" id="run-demo" type="button">Run the agent script</button>
     </div>
   </section>
@@ -351,7 +375,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:
   <div class="about-grid">
     <div>
       <h3>What it is</h3>
-      <p>A single page registering <span id="tool-count">12</span> WebMCP tools on <code>document.modelContext</code>. Six run the approval desk, six run intake. An agent can carry a prospect from first question to a signed-ready draft without leaving the page, and a person can watch it happen and stop it at any point.</p>
+      <p>A single page registering <span id="tool-count">12</span> WebMCP tools on <code>document.modelContext</code>. Six run the approval desk, six run intake. A thirteenth, <code>withdraw_approval_request</code>, is registered only while a person is actually being waited on and is unregistered by aborting its own signal the moment the decision closes, so the tool surface reports the state of the work rather than a fixed manifest. An agent can carry a prospect from first question to a signed-ready draft without leaving the page, and a person can watch it happen and stop it at any point.</p>
     </div>
     <div>
       <h3>How to test it</h3>
@@ -636,7 +660,7 @@ let gateSeq = 0;
  *   3. It honours the AbortSignal the browser hands the tool, and it times out
  *      rather than hanging an agent forever.
  */
-function openGate({ kind, title, detail, deliverableId = null, payload = null, timeoutMs = 180000 }) {
+function openGate({ kind, title, detail, deliverableId = null, payload = null, timeoutMs = 600000 }) {
   gateSeq += 1;
   const id = `gate-${gateSeq}`;
 
@@ -695,7 +719,12 @@ function finish(gate, result) {
   if (result.by === 'human') {
     log('human', `${result.outcome === 'approved' ? 'Approved' : result.outcome === 'declined' ? 'Declined' : 'Answered'}: ${gate.title}`);
   } else {
-    log('desk', `Gate closed without a human decision (${result.outcome}): ${gate.title}`);
+    log(
+      'desk',
+      result.outcome === 'withdrawn'
+        ? `The agent withdrew its own request: ${gate.title}`
+        : `Gate closed without a human decision (${result.outcome}): ${gate.title}`
+    );
   }
 
   state.gates = state.gates.filter((g) => g.id !== gate.id);
@@ -1234,6 +1263,101 @@ const intakeTools = [
 ];
 const TOOLS = [...approvalTools, ...intakeTools];
 
+
+/**
+ * The thirteenth tool. It is not in TOOLS on purpose.
+ *
+ * WebMCP's tool surface is not a fixed manifest, it is state. This one is
+ * registered only while a human decision is actually pending and unregistered
+ * the moment that decision closes, by aborting the signal it was registered
+ * with. So an agent inspecting the page sees twelve tools when nothing is
+ * waiting and thirteen when something is, and the difference tells it something
+ * true about the page rather than about a config file.
+ *
+ * Note what it can and cannot do. It can take back the agent's own request. It
+ * still cannot approve anything. Withdrawing is the agent's decision to make and
+ * approving is not, which is the whole thesis of this project expressed in the
+ * tool surface itself.
+ */
+const WITHDRAW_TOOL = {
+  name: 'withdraw_approval_request',
+  description:
+    'Withdraw the approval request that is currently waiting on a person, before they decide. ' +
+    'Exists only while a decision is pending. This closes the request without approving it. ' +
+    'Nothing can approve on a person\'s behalf.',
+  annotations: { readOnlyHint: false },
+  inputSchema: {
+    type: 'object',
+    properties: {
+      reason: { type: 'string', description: 'One line on why the request is being taken back. Shown to the human.' }
+    }
+  },
+  execute: async ({ reason = '' } = {}) => {
+    const gate = state.gates[0];
+    if (!gate) {
+      return json({ withdrawn: false, reason: 'Nothing is waiting on a person right now.' });
+    }
+    if (reason) log('agent', `Withdrawing: ${reason}`);
+    abortGate(gate.id, 'withdrawn');
+    return json({ withdrawn: true, gate: gate.title });
+  }
+};
+
+// Held so the tool can be unregistered by aborting exactly the signal it was
+// registered with, which is how the imperative API removes a tool.
+let withdrawController = null;
+
+async function syncContextTools() {
+  const mc = (typeof document !== 'undefined' && document.modelContext) || null;
+  const shouldExist = state.gates.length > 0;
+
+  if (!mc || typeof mc.registerTool !== 'function') return;
+
+  if (shouldExist && !withdrawController) {
+    const controller = new AbortController();
+    try {
+      await mc.registerTool(
+        {
+          name: WITHDRAW_TOOL.name,
+          description: WITHDRAW_TOOL.description,
+          inputSchema: WITHDRAW_TOOL.inputSchema,
+          annotations: WITHDRAW_TOOL.annotations,
+          execute: WITHDRAW_TOOL.execute
+        },
+        { signal: controller.signal }
+      );
+      withdrawController = controller;
+    } catch {
+      withdrawController = null;
+    }
+  } else if (!shouldExist && withdrawController) {
+    withdrawController.abort();
+    withdrawController = null;
+  }
+}
+
+/**
+ * Ask the browser what is registered, rather than trusting our own array.
+ * If the page and the browser ever disagree, the browser is right and the
+ * inspector should show the disagreement instead of hiding it.
+ */
+async function readRegisteredTools() {
+  const mc = (typeof document !== 'undefined' && document.modelContext) || null;
+  if (mc && typeof mc.getTools === 'function') {
+    try {
+      const listed = await mc.getTools();
+      if (Array.isArray(listed)) {
+        return { live: true, names: listed.map((t) => t && t.name).filter(Boolean) };
+      }
+    } catch {
+      /* fall through to the page's own list */
+    }
+  }
+  const names = TOOLS.map((t) => t.name);
+  if (state.gates.length) names.push(WITHDRAW_TOOL.name);
+  return { live: false, names };
+}
+
 /**
  * Register every tool with the browser, with feature detection so the page still
  * works in a browser that has no WebMCP support.
@@ -1296,7 +1420,7 @@ const clock = (iso) => {
   }
 };
 
-function renderStatus(supported) {
+function renderStatus(supported, registeredCount = TOOLS.length) {
   const el = $('#mcp-status');
   if (!el) return;
   // The pill is a flex row, so the message goes inside one span. Left loose, every
@@ -1305,7 +1429,7 @@ function renderStatus(supported) {
   if (supported) {
     el.className = 'pill pill-live';
     el.innerHTML =
-      `<span class="dot"></span><span>${TOOLS.length} tools registered on <code>document.modelContext</code></span>`;
+      `<span class="dot"></span><span>${registeredCount} tools registered on <code>document.modelContext</code>, and the list changes as the work does</span>`;
   } else {
     el.className = 'pill pill-idle';
     el.innerHTML =
@@ -1440,18 +1564,52 @@ function renderActivity() {
     .join('');
 }
 
+const ANNOTATION_BY_NAME = Object.fromEntries(
+  [...TOOLS, WITHDRAW_TOOL].map((t) => [t.name, t.annotations || {}])
+);
+
+let toolboxSeq = 0;
+async function renderToolbox() {
+  const list = $('#toolbox');
+  const count = $('#tb-count');
+  const source = $('#tb-source');
+  if (!list) return;
+
+  const ticket = ++toolboxSeq;
+  const { live, names } = await readRegisteredTools();
+  if (ticket !== toolboxSeq) return;   // a newer read already landed
+
+  if (count) count.textContent = String(names.length);
+  if (source) {
+    source.textContent = live
+      ? 'Read from document.modelContext.getTools()'
+      : 'No WebMCP here, so this is the page\'s own list';
+  }
+
+  list.innerHTML = names
+    .map((name) => {
+      const ann = ANNOTATION_BY_NAME[name] || {};
+      const writes = ann.readOnlyHint === false;
+      const contextual = name === WITHDRAW_TOOL.name;
+      const cls = [writes ? 'tb-write' : 'tb-read', contextual ? 'tb-new' : ''].filter(Boolean).join(' ');
+      return `<li class="${cls}"><span class="tb-mark"></span><span>${escape(name)}</span></li>`;
+    })
+    .join('');
+}
+
 function renderAll() {
   renderQueue();
   renderFocus();
   renderGates();
   renderActivity();
+  syncContextTools().then(renderToolbox);
 }
 
 /* ------------------------------------------------------------------ *
  * Wiring
  * ------------------------------------------------------------------ */
-function mountUI({ supported }) {
-  renderStatus(supported);
+function mountUI({ supported, registered }) {
+  renderStatus(supported, registered || TOOLS.length);
   $('#sample-notice').textContent = SAMPLE_NOTICE;
   $('#tool-count').textContent = String(TOOLS.length);
 
@@ -1482,6 +1640,14 @@ function mountUI({ supported }) {
     }
   });
 
+  // The browser is the authority on what is registered, and it will tell us when
+  // that changes. Without this the inspector would only ever show what this page
+  // believes, which is exactly the kind of claim the project is arguing against.
+  const mc = (typeof document !== 'undefined' && document.modelContext) || null;
+  if (mc && typeof mc.addEventListener === 'function') {
+    mc.addEventListener('toolchange', () => { renderToolbox(); });
+  }
+
   subscribe(renderAll);
   renderAll();
 }
@@ -1511,6 +1677,36 @@ function trySyntheticClick() {
  * It calls the same tool functions an agent would call. Nothing is special
  * cased for it, and it hits the same human gate.
  * ------------------------------------------------------------------ */
+const call = (name, args) => TOOLS.find((t) => t.name === name).execute(args, {});
+
+/**
+ * The same five calls an agent makes, in the same order, through the same tool
+ * objects the browser was handed. Nothing here is special cased, which is why it
+ * stops dead at the human gate exactly as a real agent does.
+ */
+async function runAgentScript() {
+  await call('list_pending_approvals', {});
+  await call('open_deliverable', { deliverableId: 'HP-1043' });
+  await call('propose_revision', {
+    deliverableId: 'HP-1043',
+    proposedText:
+      'After nine years in one office, Cedar and Co is opening a second. Same three lawyers, same front desk, one more door. Northside clients, we will see you on the ninth.',
+    rationale: 'Adds the location and the date, which the original leaves out.'
+  });
+  await call('queue_variant', {
+    deliverableId: 'HP-1043',
+    label: 'shorter',
+    text: 'Nine years, one office. On the ninth, there are two.'
+  });
+  const result = await call('request_approval', {
+    deliverableId: 'HP-1043',
+    note: 'The agent is holding here. This resolves only when you click.'
+  });
+  log('desk', `The agent's request_approval call returned: ${JSON.parse(result).outcome}.`);
+  emit();
+  return result;
+}
+
 function mountDemoRunner() {
   const button = $('#run-demo');
   if (!button) return;
@@ -1518,28 +1714,8 @@ function mountDemoRunner() {
   button.addEventListener('click', async () => {
     button.disabled = true;
     button.textContent = 'Agent is working';
-    const call = (name, args) => TOOLS.find((t) => t.name === name).execute(args, {});
-
     try {
-      await call('list_pending_approvals', {});
-      await call('open_deliverable', { deliverableId: 'HP-1043' });
-      await call('propose_revision', {
-        deliverableId: 'HP-1043',
-        proposedText:
-          'After nine years in one office, Cedar and Co is opening a second. Same three lawyers, same front desk, one more door. Northside clients, we will see you on the ninth.',
-        rationale: 'Adds the location and the date, which the original leaves out.'
-      });
-      await call('queue_variant', {
-        deliverableId: 'HP-1043',
-        label: 'shorter',
-        text: 'Nine years, one office. On the ninth, there are two.'
-      });
-      const result = await call('request_approval', {
-        deliverableId: 'HP-1043',
-        note: 'The agent is holding here. This resolves only when you click.'
-      });
-      log('desk', `The agent's request_approval call returned: ${JSON.parse(result).outcome}.`);
-      emit();
+      await runAgentScript();
     } finally {
       button.disabled = false;
       button.textContent = 'Run the agent script';
@@ -1549,8 +1725,18 @@ function mountDemoRunner() {
 
 
 const result = await registerTools();
-mountUI({ supported: result.supported });
+mountUI({ supported: result.supported, registered: result.registered });
 mountDemoRunner();
+
+// Somebody landing on this page cold should not have to press anything to see
+// what it is arguing. So the desk runs the agent script itself, once, on load.
+// It is the real script through the real tools, and it parks at the real gate,
+// which is why the right hand column is occupied before anyone touches it. The
+// log says out loud that the desk did this, because a page that quietly
+// manufactures its own state is the opposite of the point.
+log('desk', 'On load, the desk ran the agent script itself so this page is not empty when you arrive.');
+emit();
+runAgentScript();
 
 // Exposed so the check suite, and anyone reading the page in a console, can call
 // the same tool objects the browser was handed. Nothing here is a back door into

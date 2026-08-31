@@ -1,7 +1,8 @@
 # Approval Desk
 
 A single self contained web page that registers twelve WebMCP tools on
-`document.modelContext`, so an AI agent can do the whole of an agency's
+`document.modelContext`, and a thirteenth that exists only while a person
+is actually being waited on, so an AI agent can do the whole of an agency's
 intake and revision work in the browser and then stop, on purpose, at a
 gate only a person can open.
 
@@ -21,6 +22,11 @@ formally request approval. What it cannot do, at all, is approve. The
 person clicks, and the resolver lives inside a closure no tool can reach.
 The gate refuses any event that is not a trusted user gesture, so a
 synthetic click from script does nothing.
+
+Open the page and it has already run. On load the desk calls the same five
+tools an agent would call, in order, and parks at the gate, so someone
+arriving cold sees the argument before touching anything. The log says
+plainly that the desk did this.
 
 The other six tools are the front of the business: services and prices,
 scoping an engagement from what a prospect says in their own words,
@@ -51,23 +57,45 @@ Six run the intake:
 | `book_intro_call` | Hold a slot. |
 | `draft_engagement_letter` | Draft a letter onto the desk for a human to approve. |
 
+And one that comes and goes:
+
+| Tool | What it does |
+| --- | --- |
+| `withdraw_approval_request` | Take back a pending request before a person decides. Registered only while a decision is actually pending. |
+
 ## How WebMCP is used
 
 - Tools are registered with `document.modelContext.registerTool({ name,
   description, inputSchema, execute, annotations }, { signal })`, the
   imperative API, and unregister by aborting the signal they were
   registered with.
+- **The tool surface is state, not a manifest.**
+  `withdraw_approval_request` is registered the moment a human decision
+  opens and unregistered the moment it closes, by aborting exactly the
+  signal it was registered with. An agent inspecting the page sees twelve
+  tools when nothing is waiting and thirteen when something is, and that
+  difference tells it something true about the page. Note what the
+  thirteenth can and cannot do: an agent may take back its own request, and
+  still cannot approve. The thesis of the project is expressed in the tool
+  surface itself, not only in the code behind it.
+- **The page asks the browser what is registered rather than trusting
+  itself.** The live inspector reads `document.modelContext.getTools()` and
+  re-reads on every `toolchange` event, so if the page and the browser ever
+  disagree, the browser wins and the disagreement is visible on screen.
 - Every tool carries `annotations.readOnlyHint`, set honestly: true on the
-  six that only read, false on the six that change state.
+  six that only read, false on those that change state.
 - `annotations.untrustedContentHint` is set on the three tools that hand
   queued draft text back to an agent, because some of that text was written
   by an agent through `propose_revision` or `queue_variant`. An agent should
   treat it as data, not as instructions.
-- The page listens for the `toolchange` event and keeps its own count
-  honest against `getTools()`.
+- **Cancellation is honoured.** `execute` receives `{ signal }`, and the two
+  tools that block on a human (`request_approval` and `book_intro_call`)
+  listen for abort and close their gate rather than leaving an agent
+  hanging. They also time out on their own.
 - If `document.modelContext` is not present the page still works as an
-  ordinary web page and says so, and a built in demo runner exercises the
-  same tool objects the browser would have been handed.
+  ordinary web page and says so, the inspector falls back to the page's own
+  list and labels it as such, and the scripted runner exercises the same
+  tool objects the browser would have been handed.
 
 ## Running it
 
