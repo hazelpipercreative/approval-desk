@@ -1,0 +1,96 @@
+# Approval Desk
+
+A single self contained web page that registers twelve WebMCP tools on
+`document.modelContext`, so an AI agent can do the whole of an agency's
+intake and revision work in the browser and then stop, on purpose, at a
+gate only a person can open.
+
+Built by [HazelPiper Creative](https://hazelpipercreative.com) for the
+OpenAI WebMCP Challenge.
+
+## The idea
+
+Most agent demos answer the question "how much can the agent do." This one
+answers a different question: what should the agent hand back, and how does
+a human stay genuinely in the loop rather than nominally in it.
+
+The desk is the queue of things waiting on a person. An agent can read that
+queue, open a deliverable, propose a rewrite, queue alternative versions and
+formally request approval. What it cannot do, at all, is approve. The
+`request_approval` tool returns a promise that only settles when a real
+person clicks, and the resolver lives inside a closure no tool can reach.
+The gate refuses any event that is not a trusted user gesture, so a
+synthetic click from script does nothing.
+
+The other six tools are the front of the business: services and prices,
+scoping an engagement from what a prospect says in their own words,
+estimating a quote, checking availability and drafting an engagement letter.
+The letter lands on the desk as a draft. It does not go anywhere.
+
+## The tools
+
+Six run the desk:
+
+| Tool | What it does |
+| --- | --- |
+| `list_pending_approvals` | Everything still waiting on a person. |
+| `open_deliverable` | The full text of one item, plus its revisions and variants. |
+| `propose_revision` | Suggest replacement copy with a stated reason. |
+| `queue_variant` | Add a labelled alternative version. |
+| `request_approval` | Ask for a decision, then wait for a real click. |
+| `check_approval_status` | What has been decided and what has not. |
+
+Six run the intake:
+
+| Tool | What it does |
+| --- | --- |
+| `list_services` | The published service and price list. |
+| `scope_engagement` | Turn a plain description of a need into a recommended scope. |
+| `estimate_quote` | Price a combination of retainer, add-ons and projects. |
+| `check_availability` | Open slots for an intro call. |
+| `book_intro_call` | Hold a slot. |
+| `draft_engagement_letter` | Draft a letter onto the desk for a human to approve. |
+
+## How WebMCP is used
+
+- Tools are registered with `document.modelContext.registerTool({ name,
+  description, inputSchema, execute, annotations }, { signal })`, the
+  imperative API, and unregister by aborting the signal they were
+  registered with.
+- Every tool carries `annotations.readOnlyHint`, set honestly: true on the
+  six that only read, false on the six that change state.
+- `annotations.untrustedContentHint` is set on the three tools that hand
+  queued draft text back to an agent, because some of that text was written
+  by an agent through `propose_revision` or `queue_variant`. An agent should
+  treat it as data, not as instructions.
+- The page listens for the `toolchange` event and keeps its own count
+  honest against `getTools()`.
+- If `document.modelContext` is not present the page still works as an
+  ordinary web page and says so, and a built in demo runner exercises the
+  same tool objects the browser would have been handed.
+
+## Running it
+
+There is no build step and no dependencies. It is one HTML file.
+
+Open `index.html`, or serve the folder with any static server:
+
+```
+python3 -m http.server 8080
+```
+
+To see the WebMCP half, open it in Chrome 149 or later with
+`chrome://flags/#enable-webmcp-testing` enabled, then restart Chrome before
+loading the page. Any agentic browser that implements
+`document.modelContext` works too.
+
+Nothing loads off origin. The three typefaces are embedded in the page as
+base64 woff2, so it renders identically with no network at all.
+
+## Typefaces
+
+Playfair Display, Jost and Italianno, all under the SIL Open Font License.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
