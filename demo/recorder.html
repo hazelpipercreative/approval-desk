@@ -183,7 +183,7 @@ async function recordDemo() {
   const mimeType = types.find((type) => MediaRecorder.isTypeSupported(type)) || '';
   const recorder = new MediaRecorder(stream, {
     mimeType,
-    videoBitsPerSecond: 2800000,
+    videoBitsPerSecond: 1400000,
     audioBitsPerSecond: 128000
   });
   const chunks = [];
@@ -217,9 +217,15 @@ async function recordDemo() {
   stream.getTracks().forEach((track) => track.stop());
   await audioContext.close();
   const blob = new Blob(chunks, { type: mimeType || 'video/webm' });
+  const dataUrl = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
   return {
     mimeType: blob.type,
-    bytes: Array.from(new Uint8Array(await blob.arrayBuffer()))
+    base64: String(dataUrl).split(',')[1] || ''
   };
 }
 
@@ -228,7 +234,12 @@ document.getElementById('record').addEventListener('click', async () => {
   const button = document.getElementById('record');
   button.disabled = true;
   button.textContent = 'Recording';
-  await recordDemo();
+  const result = await recordDemo();
+  const ext = result.mimeType.includes('mp4') ? 'mp4' : 'webm';
+  const link = document.createElement('a');
+  link.href = `data:${result.mimeType};base64,${result.base64}`;
+  link.download = `approval-desk-demo.${ext}`;
+  link.click();
   button.textContent = 'Done';
 });
 </script>
