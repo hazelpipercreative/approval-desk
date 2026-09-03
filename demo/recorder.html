@@ -175,10 +175,10 @@ async function recordDemo() {
     ...destination.stream.getAudioTracks()
   ]);
   const types = [
-    'video/mp4;codecs="avc1.42E01E,mp4a.40.2"',
     'video/webm;codecs=vp9,opus',
     'video/webm;codecs=vp8,opus',
-    'video/webm'
+    'video/webm',
+    'video/mp4;codecs="avc1.42E01E,mp4a.40.2"'
   ];
   const mimeType = types.find((type) => MediaRecorder.isTypeSupported(type)) || '';
   const recorder = new MediaRecorder(stream, {
@@ -187,12 +187,14 @@ async function recordDemo() {
     audioBitsPerSecond: 128000
   });
   const chunks = [];
+  const stopped = new Promise((resolve) => {
+    recorder.onstop = resolve;
+  });
   recorder.ondataavailable = (event) => {
     if (event.data.size) chunks.push(event.data);
   };
   const started = performance.now();
   const total = scenes[scenes.length - 1].end;
-  let frameId = 0;
   const draw = () => {
     const t = Math.min(total, (performance.now() - started) / 1000);
     let index = scenes.findIndex((scene) => t >= scene.start && t < scene.end);
@@ -201,18 +203,19 @@ async function recordDemo() {
     const local = Math.min(1, Math.max(0, (t - scene.start) / (scene.end - scene.start)));
     drawImageCover(loaded[index], ease(local), index);
     drawOverlay(scene, t / total);
-    if (t < total) frameId = requestAnimationFrame(draw);
   };
   recorder.start(1000);
   await audioContext.resume();
   audio.play();
   draw();
+  const frameTimer = setInterval(draw, 1000 / 30);
   await new Promise((resolve) => setTimeout(resolve, total * 1000 + 600));
-  cancelAnimationFrame(frameId);
+  clearInterval(frameTimer);
+  draw();
+  recorder.requestData();
+  await new Promise((resolve) => setTimeout(resolve, 300));
   recorder.stop();
-  await new Promise((resolve) => {
-    recorder.onstop = resolve;
-  });
+  await stopped;
   audio.pause();
   stream.getTracks().forEach((track) => track.stop());
   await audioContext.close();
@@ -225,7 +228,9 @@ async function recordDemo() {
   });
   return {
     mimeType: blob.type,
-    base64: String(dataUrl).split(',')[1] || ''
+    base64: String(dataUrl).split(',')[1] || '',
+    chunks: chunks.length,
+    size: blob.size
   };
 }
 
