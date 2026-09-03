@@ -1,10 +1,12 @@
 # Approval Desk
 
-A single self contained web page that registers twelve WebMCP tools on
-`document.modelContext`, and a thirteenth that exists only while a person
-is actually being waited on, so an AI agent can do the whole of an agency's
-intake and revision work in the browser and then stop, on purpose, at a
-gate only a person can open.
+A single self contained web page that proves a website can expose useful
+agent labor while preserving human authority.
+
+Twelve baseline WebMCP tools register on `document.modelContext`, and a
+thirteenth exists only while a person is actually being waited on. The agent
+can do the whole of an agency's intake and revision work in the browser and
+then stop, on purpose, at a gate only a person can open.
 
 Built by [HazelPiper Creative](https://hazelpipercreative.com) for the
 OpenAI WebMCP Challenge.
@@ -14,6 +16,9 @@ OpenAI WebMCP Challenge.
 Most agent demos answer the question "how much can the agent do." This one
 answers a different question: what should the agent hand back, and how does
 a human stay genuinely in the loop rather than nominally in it.
+
+The short version: the tool list changes with the work. The agent can ask.
+The agent cannot approve.
 
 The desk is the queue of things waiting on a person. An agent can read that
 queue, open a deliverable, propose a rewrite, queue alternative versions and
@@ -32,6 +37,19 @@ The other six tools are the front of the business: services and prices,
 scoping an engagement from what a prospect says in their own words,
 estimating a quote, checking availability and drafting an engagement letter.
 The letter lands on the desk as a draft. It does not go anywhere.
+
+## For judges
+
+| Criterion | What to look at |
+| --- | --- |
+| WebMCP leverage | Dynamic tool registration, typed schemas, read and write annotations, untrusted content hints, live `getTools()` readback and abortable human gates. |
+| Execution | A live static app, public repo, no dependencies, embedded fonts and a complete product surface rather than a detached proof of concept. |
+| Potential impact | Approvals, bookings, pricing and publishing are trust states, not just UI states. The site gives agents structure without giving them final authority. |
+| Creativity and ambition | The website exposes where the agent must stop. The tool surface is state, not only a manifest. |
+
+The page includes a Judge mode button. It runs the same agent script, tries
+to approve by code, and shows the refusal. A real person can still approve
+or send back the work, which closes the gate and removes the temporary tool.
 
 ## The tools
 
