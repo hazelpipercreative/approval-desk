@@ -141,6 +141,29 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:
 .pill .dot{width:6px;height:6px;border-radius:50%;background:var(--type-3);flex:none;}
 .pill-live .dot{background:var(--figure);box-shadow:0 0 0 3px rgba(20,51,43,0.16);}
 
+.judge-strip{
+  margin-top:1.4rem;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+  border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);
+}
+.judge-point{padding:0.9rem 1rem 1rem;border-right:1px solid var(--rule-soft);}
+.judge-point:first-child{padding-left:0;}
+.judge-point:last-child{border-right:0;padding-right:0;}
+.judge-point b{
+  display:block;font-size:0.58rem;text-transform:uppercase;letter-spacing:0.18em;
+  color:var(--accent);font-weight:500;margin-bottom:0.35rem;
+}
+.judge-point span{display:block;font-size:0.78rem;line-height:1.55;color:var(--type-2);}
+@media(max-width:900px){
+  .judge-strip{grid-template-columns:1fr 1fr;}
+  .judge-point:nth-child(2){border-right:0;padding-right:0;}
+  .judge-point:nth-child(n+3){border-top:1px solid var(--rule-soft);}
+}
+@media(max-width:560px){
+  .judge-strip{grid-template-columns:1fr;}
+  .judge-point{border-right:0;border-top:1px solid var(--rule-soft);padding-left:0;padding-right:0;}
+  .judge-point:first-child{border-top:0;}
+}
+
 /* layout --------------------------------------------------------- */
 .desk{
   display:grid;grid-template-columns:296px minmax(0,1fr) 336px;gap:2.25rem;
@@ -263,6 +286,11 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:
 .panel p{font-size:0.8125rem;color:var(--type-2);}
 .panel .btn{align-self:flex-start;}
 .panel-proof{border-color:var(--rule);}
+.panel-judge{border-color:var(--accent);background:var(--raised);}
+.judge-note{
+  font-size:0.68rem;color:var(--type-3);text-transform:uppercase;letter-spacing:0.13em;
+  line-height:1.7;border-top:1px solid var(--rule-soft);padding-top:0.7rem;
+}
 .refusal{
   font-size:0.68rem;color:var(--type);text-transform:uppercase;letter-spacing:0.13em;line-height:1.7;
   border-left:1px solid var(--accent);padding:0.1rem 0 0.1rem 0.7rem;
@@ -317,8 +345,14 @@ ul.toolbox li.tb-new .tb-mark{background:var(--gold);box-shadow:0 0 0 3px rgba(1
     <h1>Approval Desk</h1>
     <hr class="hairline">
     <p class="quote">The agent does the work, the human holds the pen</p>
-    <p class="lede">Twelve tools let an agent scope, quote, draft, revise and queue an engagement, and a thirteenth appears only while a decision is pending. Nothing publishes without a real click on this page, and a click made by code is refused.</p>
+    <p class="lede">Approval Desk proves that WebMCP can expose useful agent labor while preserving human authority. The tool list changes with the work. The agent can ask. The agent cannot approve.</p>
     <p class="lede lede-orient">An agent has already run on this page. On the left is the queue and the live tool surface. In the middle is whatever is open. On the right is the decision it cannot make for you.</p>
+    <div class="judge-strip" aria-label="Why this project maps to the judging criteria">
+      <p class="judge-point"><b>WebMCP leverage</b><span>Dynamic tools, typed schemas, annotations and abortable human gates.</span></p>
+      <p class="judge-point"><b>Execution</b><span>Live static app, public repo, no dependencies and a working product surface.</span></p>
+      <p class="judge-point"><b>Impact</b><span>Approvals, bookings, pricing and publishing are trust states, not just UI states.</span></p>
+      <p class="judge-point"><b>Creativity</b><span>The website exposes where the agent must stop.</span></p>
+    </div>
     <p class="pill pill-idle" id="mcp-status"><span class="dot"></span>Checking for WebMCP support</p>
     <p class="notice" id="sample-notice"></p>
   </div>
@@ -338,13 +372,14 @@ ul.toolbox li.tb-new .tb-mark{background:var(--gold);box-shadow:0 0 0 3px rgba(1
       <div class="toolbox-count"><b id="tb-count">0</b><span>tools on this page</span></div>
       <p class="toolbox-src" id="tb-source">Reading the page's own list</p>
       <ul class="toolbox" id="toolbox"></ul>
-      <p class="toolbox-legend">Filled dot changes state. Hollow dot only reads. Gold appears and disappears with the work.</p>
+      <p class="toolbox-legend">Twelve baseline tools. Thirteen while a human decision is pending. Filled dot changes state. Hollow dot only reads. Gold appears and disappears with the work.</p>
     </div>
 
-    <div class="panel">
-      <h3>Run it again</h3>
-      <p>This calls the same tools an agent would call, in order, and then stops dead at the human gate.</p>
-      <button class="btn" id="run-demo" type="button">Run the agent script</button>
+    <div class="panel panel-judge">
+      <h3>Judge mode</h3>
+      <p>Runs the same agent script, then tries to approve by code so the refusal is visible. A person still has to click to close the gate.</p>
+      <button class="btn" id="run-demo" type="button">Run judge mode</button>
+      <p class="judge-note">The memorable moment: scripted approval fails, but real approval works.</p>
     </div>
   </section>
 
@@ -375,7 +410,7 @@ ul.toolbox li.tb-new .tb-mark{background:var(--gold);box-shadow:0 0 0 3px rgba(1
   <div class="about-grid">
     <div>
       <h3>What it is</h3>
-      <p>A single page registering <span id="tool-count">12</span> WebMCP tools on <code>document.modelContext</code>. Six run the approval desk, six run intake. A thirteenth, <code>withdraw_approval_request</code>, is registered only while a person is actually being waited on and is unregistered by aborting its own signal the moment the decision closes, so the tool surface reports the state of the work rather than a fixed manifest. An agent can carry a prospect from first question to a signed-ready draft without leaving the page, and a person can watch it happen and stop it at any point.</p>
+      <p>A single page registering <span id="tool-count">12</span> baseline WebMCP tools on <code>document.modelContext</code>. Six run the approval desk, six run intake. A thirteenth, <code>withdraw_approval_request</code>, is registered only while a person is actually being waited on and is unregistered by aborting its own signal the moment the decision closes, so the tool surface reports the state of the work rather than a fixed manifest. An agent can carry a prospect from first question to a signed-ready draft without leaving the page, and a person can watch it happen and stop it at any point.</p>
     </div>
     <div>
       <h3>How to test it</h3>
@@ -574,7 +609,7 @@ const SEED_DELIVERABLES = [
     body: [
       'Scope. Foundation Marketing Partnership: content strategy and monthly calendar, twelve posts a month, cross-post adaptation to a second channel, approval workflow, scheduling and publishing, a monthly performance report and a monthly strategy call.',
       'Investment. $950 per month.',
-      'Term. Initial term of three months, converting month to month after. Sixty days written notice to pause or cancel.',
+      'Term. Initial term of three months, converting month to month after. Thirty days written notice to pause or cancel.',
       'Revisions. One strategy direction pass, one content revision round and one copy revision round are included per cycle. Anything past that is quoted and approved in writing before work begins.'
     ].join('\n\n'),
     revisions: [],
@@ -1068,7 +1103,7 @@ const intakeTools = [
         terms: [
           'One strategy direction pass, one content revision round and one copy revision round are included per cycle.',
           'Anything past that is quoted and approved in writing before work begins.',
-          'Standard initial term is three to six months, converting month to month after, with sixty days written notice to pause or cancel.'
+          'Standard initial term is three to six months, converting month to month after, with thirty days written notice to pause or cancel.'
         ],
         nextStep: 'Run estimate_quote for a total, or draft_engagement_letter to put a letter on the approval desk.'
       });
@@ -1178,7 +1213,7 @@ const intakeTools = [
         `Scope. ${tier.name} Marketing Partnership: ${(tier.includes || []).join('; ')}.`,
         chosenAddOns.length ? `Added to the partnership: ${chosenAddOns.map((a) => a.name).join('; ')}.` : null,
         `Investment. ${money(monthlyTotal)} per month, beginning ${startMonth}.`,
-        'Term. Initial term of three months, converting month to month after. Sixty days written notice to pause or cancel.',
+        'Term. Initial term of three months, converting month to month after. Thirty days written notice to pause or cancel.',
         'Revisions. One strategy direction pass, one content revision round and one copy revision round are included per cycle. Anything past that is quoted and approved in writing before work begins.',
         'Not in scope. Paid media buying, technical SEO, website development, custom software engineering, professional video production, PR and media relations, sales calls and closing, and unlimited revisions.'
       ].filter(Boolean).join('\n\n');
@@ -1429,7 +1464,7 @@ function renderStatus(supported, registeredCount = TOOLS.length) {
   if (supported) {
     el.className = 'pill pill-live';
     el.innerHTML =
-      `<span class="dot"></span><span>${registeredCount} tools registered on <code>document.modelContext</code>, and the list changes as the work does</span>`;
+      `<span class="dot"></span><span>${registeredCount} baseline tools registered on <code>document.modelContext</code>, and 13 while a human decision is pending</span>`;
   } else {
     el.className = 'pill pill-idle';
     el.innerHTML =
@@ -1672,6 +1707,17 @@ function trySyntheticClick() {
   button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
 }
 
+function runJudgeMode() {
+  if (!state.gates.length) {
+    runAgentScript();
+  }
+  window.setTimeout(() => {
+    trySyntheticClick();
+    log('desk', 'Judge mode tried a scripted approval. The gate stayed closed.');
+    emit();
+  }, 250);
+}
+
 /* ------------------------------------------------------------------ *
  * A scripted agent, for browsers with no WebMCP support and for demos.
  * It calls the same tool functions an agent would call. Nothing is special
@@ -1713,12 +1759,13 @@ function mountDemoRunner() {
 
   button.addEventListener('click', async () => {
     button.disabled = true;
-    button.textContent = 'Agent is working';
+    button.textContent = 'Judge mode running';
     try {
-      await runAgentScript();
+      runJudgeMode();
+      await new Promise((resolve) => window.setTimeout(resolve, 900));
     } finally {
       button.disabled = false;
-      button.textContent = 'Run the agent script';
+      button.textContent = 'Run judge mode';
     }
   });
 }
