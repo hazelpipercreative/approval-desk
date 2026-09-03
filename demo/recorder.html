@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Approval Desk Demo Recorder</title>
+<style>
+  html, body {
+    margin: 0;
+    min-height: 100%;
+    background: #111;
+    color: #f7f2eb;
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  main {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    gap: 1rem;
+  }
+  canvas {
+    width: min(100vw, 1280px);
+    aspect-ratio: 16 / 9;
+    background: #f4efe8;
+    box-shadow: 0 2rem 6rem rgba(0,0,0,.4);
+  }
+  button {
+    appearance: none;
+    border: 1px solid #d7c8b4;
+    background: #f7f2eb;
+    color: #14332b;
+    padding: .7rem 1rem;
+    font-weight: 700;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+  }
+</style>
+<main>
+  <canvas id="stage" width="1280" height="720"></canvas>
+  <button id="record">Record demo</button>
+  <audio id="narration" src="narration.wav" preload="auto"></audio>
+</main>
+<script>
+const canvas = document.getElementById('stage');
+const ctx = canvas.getContext('2d');
+const audio = document.getElementById('narration');
+const W = canvas.width;
+const H = canvas.height;
+const scenes = [
+  {
+    img: 'scene-01-live.png',
+    start: 0,
+    end: 12,
+    title: 'Live product first',
+    body: 'A working approval desk, live WebMCP status and a real decision surface.'
+  },
+  {
+    img: 'scene-01-live.png',
+    start: 12,
+    end: 24,
+    title: 'The tool surface is state',
+    body: 'Twelve baseline tools are registered through document.modelContext.'
+  },
+  {
+    img: 'scene-02-running.png',
+    start: 24,
+    end: 37,
+    title: 'Judge mode runs the agent script',
+    body: 'The agent opens work, proposes a revision, queues a variant and asks.'
+  },
+  {
+    img: 'scene-04-gate.png',
+    start: 37,
+    end: 50,
+    title: 'Scripted approval is refused',
+    body: 'The thirteenth tool appears while waiting, but code cannot approve.'
+  },
+  {
+    img: 'scene-04-gate.png',
+    start: 50,
+    end: 62,
+    title: 'Human authority preserved',
+    body: 'Agents get structured work. People keep the decisions that matter.'
+  }
+];
+
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = src;
+  });
+}
+
+function roundRect(x, y, width, height, radius) {
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + width - radius, y);
+  ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+  ctx.lineTo(x + width, y + height - radius);
+  ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+  ctx.lineTo(x + radius, y + height);
+  ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+  ctx.lineTo(x, y + radius);
+  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.closePath();
+}
+
+function drawWrappedText(text, x, y, maxWidth, lineHeight) {
+  const words = text.split(' ');
+  let line = '';
+  for (const word of words) {
+    const test = line ? `${line} ${word}` : word;
+    if (ctx.measureText(test).width > maxWidth && line) {
+      ctx.fillText(line, x, y);
+      line = word;
+      y += lineHeight;
+    } else {
+      line = test;
+    }
+  }
+  if (line) ctx.fillText(line, x, y);
+}
+
+function ease(t) {
+  return t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+}
+
+function drawImageCover(img, progress, sceneIndex) {
+  const scale = Math.max(W / img.width, H / img.height) * (1.02 + progress * .035);
+  const sw = W / scale;
+  const sh = H / scale;
+  const maxX = Math.max(0, img.width - sw);
+  const maxY = Math.max(0, img.height - sh);
+  const sx = maxX * (sceneIndex % 2 ? .68 - progress * .12 : .08 + progress * .1);
+  const sy = maxY * (sceneIndex === 0 ? .08 : .38 + progress * .1);
+  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, W, H);
+}
+
+function drawOverlay(scene, localProgress) {
+  const y = 468;
+  ctx.fillStyle = 'rgba(18, 17, 15, .58)';
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(247, 242, 235, .94)';
+  roundRect(54, y, 650, 172, 8);
+  ctx.fill();
+  ctx.fillStyle = '#a77544';
+  ctx.font = '700 15px ui-sans-serif, system-ui';
+  ctx.letterSpacing = '0.14em';
+  ctx.fillText('WEBMCP CHALLENGE DEMO', 84, y + 42);
+  ctx.fillStyle = '#10100e';
+  ctx.font = '700 40px ui-serif, Georgia, serif';
+  ctx.fillText(scene.title, 84, y + 92);
+  ctx.fillStyle = '#3f3b35';
+  ctx.font = '24px ui-sans-serif, system-ui';
+  drawWrappedText(scene.body, 84, y + 132, 565, 32);
+  ctx.fillStyle = '#f7f2eb';
+  ctx.fillRect(54, 668, 1172, 8);
+  ctx.fillStyle = '#14332b';
+  ctx.fillRect(54, 668, 1172 * localProgress, 8);
+}
+
+async function recordDemo() {
+  const loaded = await Promise.all(scenes.map((scene) => loadImage(scene.img)));
+  await audio.play().then(() => audio.pause()).catch(() => {});
+  audio.currentTime = 0;
+  const canvasStream = canvas.captureStream(30);
+  const audioContext = new AudioContext();
+  const source = audioContext.createMediaElementSource(audio);
+  const destination = audioContext.createMediaStreamDestination();
+  source.connect(destination);
+  source.connect(audioContext.destination);
+  const stream = new MediaStream([
+    ...canvasStream.getVideoTracks(),
+    ...destination.stream.getAudioTracks()
+  ]);
+  const types = [
+    'video/mp4;codecs="avc1.42E01E,mp4a.40.2"',
+    'video/webm;codecs=vp9,opus',
+    'video/webm;codecs=vp8,opus',
+    'video/webm'
+  ];
+  const mimeType = types.find((type) => MediaRecorder.isTypeSupported(type)) || '';
+  const recorder = new MediaRecorder(stream, {
+    mimeType,
+    videoBitsPerSecond: 2800000,
+    audioBitsPerSecond: 128000
+  });
+  const chunks = [];
+  recorder.ondataavailable = (event) => {
+    if (event.data.size) chunks.push(event.data);
+  };
+  const started = performance.now();
+  const total = scenes[scenes.length - 1].end;
+  let frameId = 0;
+  const draw = () => {
+    const t = Math.min(total, (performance.now() - started) / 1000);
+    let index = scenes.findIndex((scene) => t >= scene.start && t < scene.end);
+    if (index < 0) index = scenes.length - 1;
+    const scene = scenes[index];
+    const local = Math.min(1, Math.max(0, (t - scene.start) / (scene.end - scene.start)));
+    drawImageCover(loaded[index], ease(local), index);
+    drawOverlay(scene, t / total);
+    if (t < total) frameId = requestAnimationFrame(draw);
+  };
+  recorder.start(1000);
+  await audioContext.resume();
+  audio.play();
+  draw();
+  await new Promise((resolve) => setTimeout(resolve, total * 1000 + 600));
+  cancelAnimationFrame(frameId);
+  recorder.stop();
+  await new Promise((resolve) => {
+    recorder.onstop = resolve;
+  });
+  audio.pause();
+  stream.getTracks().forEach((track) => track.stop());
+  await audioContext.close();
+  const blob = new Blob(chunks, { type: mimeType || 'video/webm' });
+  return {
+    mimeType: blob.type,
+    bytes: Array.from(new Uint8Array(await blob.arrayBuffer()))
+  };
+}
+
+window.recordDemo = recordDemo;
+document.getElementById('record').addEventListener('click', async () => {
+  const button = document.getElementById('record');
+  button.disabled = true;
+  button.textContent = 'Recording';
+  await recordDemo();
+  button.textContent = 'Done';
+});
+</script>
+</html>
